@@ -1,0 +1,991 @@
+<!doctype html>
+<html lang="ar">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>SKY EXPRESS — Smart Drone Landing Box</title>
+    <meta name="description" content="Project showcase page for SKY EXPRESS from New Mansoura University (Faculty of Computer Science and Engineering, Projects Exhibition 2026-2027). Smart receiving box for delivery drones: detects within 50 cm, opens lids in ~0.5s, verifies NFC, locks, shows RGB stages, and alerts via Python dashboard and ntfy.">
+    <meta name="viewport-fit-sides" content="cover">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&family=Tajawal:wght@400;500;700&display=swap">
+    <style>
+        :root {
+            --ink: #0f1013;
+            --panel: #18191f;
+            --panel-2: #20222a;
+            --line: #323542;
+            --paper: #f5f5f3;
+            --mute: #b4b7c4;
+            --red: #ff4a4f;
+            --red-dim: #3d171c;
+            --green: #2fd47a;
+            --teal: #5fd0d6;
+            --amber: #ffb020;
+            --font-display: "Cairo", "Segoe UI", Tahoma, sans-serif;
+            --font-body: "Tajawal", "Segoe UI", Tahoma, sans-serif;
+            color-scheme: dark;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        html {
+            overflow-x: clip;
+        }
+
+        body {
+            margin: 0;
+            overflow-x: clip;
+            background: radial-gradient(900px 420px at 50% -10%, rgba(255, 74, 79, .14), transparent 65%), radial-gradient(600px 340px at 85% 22%, rgba(95, 208, 214, .08), transparent 60%), var(--ink);
+            color: var(--paper);
+            font-family: var(--font-body);
+            font-size: 17px;
+            line-height: 1.7;
+        }
+
+        .wrap {
+            max-width: 660px;
+            margin: 0 auto;
+            padding-block: 20px 64px;
+            padding-left: max(16px, env(safe-area-inset-left, 0px));
+            padding-right: max(16px, env(safe-area-inset-right, 0px));
+            display: grid;
+            gap: 36px;
+        }
+
+        h1, h2, h3 {
+            font-family: var(--font-display);
+            margin: 0;
+            line-height: 1.2;
+            text-wrap: balance;
+        }
+
+        p {
+            margin: 0;
+        }
+
+        :focus-visible {
+            outline: 3px solid var(--teal);
+            outline-offset: 3px;
+        }
+
+        /* top bar */
+        .top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 10px 14px;
+            border-radius: 16px;
+            background: rgba(24, 25, 31, .82);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--line);
+            position: sticky;
+            top: 12px;
+            z-index: 20;
+        }
+
+        .brand {
+            font-family: var(--font-display);
+            font-weight: 900;
+            letter-spacing: .05em;
+            font-size: 18px;
+            direction: ltr;
+            transform: skewX(-8deg);
+        }
+
+            .brand b {
+                color: var(--red);
+            }
+
+        .scan {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--paper);
+            border: 1px solid rgba(95,208,214,.35);
+            background: rgba(95,208,214,.08);
+            border-radius: 999px;
+            padding: 4px 12px;
+        }
+
+            .scan i {
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                background: var(--teal);
+                box-shadow: 0 0 0 0 var(--teal);
+                animation: ping 1.8s infinite;
+            }
+
+        @keyframes ping {
+            70% {
+                box-shadow: 0 0 0 9px transparent;
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 transparent;
+            }
+        }
+
+        /* hero */
+        .hero {
+            display: grid;
+            gap: 14px;
+        }
+
+        .kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--red);
+            font-weight: 800;
+        }
+
+            .kicker::before {
+                content: "";
+                width: 22px;
+                height: 3px;
+                border-radius: 99px;
+                background: var(--red);
+            }
+
+        h1 {
+            font-size: clamp(34px, 10vw, 56px);
+            font-weight: 900;
+        }
+
+            h1 span {
+                display: block;
+                direction: ltr;
+                text-align: right;
+                font-size: .39em;
+                letter-spacing: .03em;
+                color: var(--mute);
+                font-weight: 600;
+                margin-top: 8px;
+                line-height: 1.3;
+            }
+
+        .welcome {
+            display: grid;
+            gap: 5px;
+            border-radius: 18px;
+            border: 1px solid rgba(255,74,79,.55);
+            background: linear-gradient(135deg, rgba(255,74,79,.16), rgba(24,25,31,.92));
+            padding: 16px 18px;
+        }
+
+            .welcome b {
+                font-family: var(--font-display);
+                font-size: 20px;
+            }
+
+            .welcome span {
+                color: var(--paper);
+            }
+
+            .welcome small {
+                color: var(--mute);
+                font-size: 13.5px;
+                margin-top: 2px;
+            }
+
+        .lead {
+            color: var(--mute);
+        }
+
+        /* quick telemetry strip */
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .metric {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 12px;
+            display: grid;
+            gap: 2px;
+        }
+
+            .metric b {
+                font-family: var(--font-display);
+                font-size: 19px;
+                color: var(--paper);
+                direction: ltr;
+                text-align: right;
+            }
+
+            .metric span {
+                font-size: 12.5px;
+                color: var(--mute);
+            }
+
+        /* scene + BLE RGB bar */
+        .stage {
+            position: relative;
+            background: radial-gradient(circle at 50% 45%, rgba(95,208,214,.09), transparent 62%), var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 22px;
+            padding: 12px 10px 10px;
+            display: grid;
+            gap: 10px;
+        }
+
+        #scene {
+            display: block;
+            width: 100%;
+            height: auto;
+            max-height: 410px;
+            overflow: visible;
+        }
+
+        .rgb-strip {
+            height: 8px;
+            border-radius: 999px;
+            background: #262833;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,.08);
+        }
+
+            .rgb-strip::after {
+                content: "";
+                position: absolute;
+                inset: 0;
+                background: var(--rgb-glow, linear-gradient(90deg, var(--teal), var(--red), var(--green)));
+                box-shadow: 0 0 18px var(--rgb-shadow, rgba(255,74,79,.55));
+                transition: background .45s ease, box-shadow .45s ease;
+            }
+
+        .rgb-caption {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-size: 12.5px;
+            color: var(--mute);
+            padding: 0 4px;
+        }
+
+        .rgb-pill {
+            color: var(--paper);
+            font-weight: 700;
+        }
+
+        .drone {
+            transform: translateY(30px);
+            transition: transform .8s cubic-bezier(.5,0,.2,1), opacity .55s;
+            opacity: 1;
+        }
+
+        .lid {
+            transform-box: view-box;
+            transform-origin: 60px 166px;
+            transition: transform .48s cubic-bezier(.22,1,.36,1);
+        }
+
+        .prop {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: spin .12s linear infinite alternate;
+        }
+
+        @keyframes spin {
+            from {
+                transform: scaleX(1);
+            }
+
+            to {
+                transform: scaleX(.35);
+            }
+        }
+
+        .lcd, .ping, .nfc, .led-g {
+            opacity: 0;
+            transition: opacity .35s;
+        }
+
+        .led-r {
+            fill: var(--red-dim);
+        }
+
+        .led-g {
+            fill: var(--green);
+            filter: drop-shadow(0 0 5px var(--green));
+        }
+
+        .led-g-off {
+            fill: #15301f;
+        }
+
+        .nfc path {
+            fill: none;
+            stroke: var(--teal);
+            stroke-width: 3;
+            stroke-linecap: round;
+        }
+
+        @keyframes wave {
+            0%, 100% {
+                opacity: .15;
+            }
+
+            50% {
+                opacity: 1;
+            }
+        }
+
+        @keyframes blink {
+            0%, 49% {
+                fill: var(--red);
+                filter: drop-shadow(0 0 5px var(--red));
+            }
+
+            50%, 100% {
+                fill: var(--red-dim);
+                filter: none;
+            }
+        }
+
+        #scene[data-s="1"] .drone {
+            transform: translateY(-80px);
+            opacity: 0;
+        }
+
+        #scene[data-s="2"] .drone {
+            transform: translateY(20px);
+        }
+
+        #scene[data-s="3"] .drone {
+            transform: translateY(80px);
+        }
+
+        #scene[data-s="4"] .drone {
+            transform: translateY(128px);
+        }
+
+        #scene[data-s="5"] .drone {
+            transform: translateY(190px);
+        }
+
+        #scene[data-s="3"] .lid, #scene[data-s="4"] .lid {
+            transform: rotate(-100deg);
+        }
+
+        #scene[data-s="2"] .lid {
+            transform: rotate(0deg);
+        }
+
+        #scene[data-s="1"] .lcd.s1, #scene[data-s="2"] .lcd.s2, #scene[data-s="3"] .lcd.s3, #scene[data-s="4"] .lcd.s4, #scene[data-s="5"] .lcd.s5 {
+            opacity: 1;
+        }
+
+        #scene[data-s="2"] .ping {
+            opacity: 1;
+        }
+
+        #scene[data-s="4"] .nfc {
+            opacity: 1;
+        }
+
+            #scene[data-s="4"] .nfc path {
+                animation: wave 1s infinite;
+            }
+
+                #scene[data-s="4"] .nfc path:nth-child(2) {
+                    animation-delay: .2s;
+                }
+
+                #scene[data-s="4"] .nfc path:nth-child(3) {
+                    animation-delay: .4s;
+                }
+
+        #scene[data-s="3"] .led-r, #scene[data-s="5"] .led-r {
+            animation: blink .5s steps(1) infinite;
+        }
+
+        #scene[data-s="5"] .led-g {
+            opacity: 1;
+        }
+
+        .lcd {
+            font: 700 9px "Courier New", monospace;
+            fill: var(--green);
+            direction: ltr;
+        }
+
+        /* stepper */
+        .stepper {
+            display: grid;
+            gap: 12px;
+        }
+
+        .now {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            padding: 16px 18px;
+            display: grid;
+            gap: 6px;
+            min-height: 132px;
+            align-content: start;
+        }
+
+        .now-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .now small {
+            color: var(--red);
+            font-weight: 800;
+            font-size: 13.5px;
+        }
+
+        .tag-chip {
+            font-size: 12px;
+            padding: 2px 10px;
+            border-radius: 999px;
+            background: var(--panel-2);
+            border: 1px solid var(--line);
+            color: var(--teal);
+            font-weight: 700;
+        }
+
+        .now h2 {
+            font-size: 24px;
+        }
+
+        .now p {
+            color: var(--mute);
+        }
+
+        .ctrls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            font: inherit;
+            color: inherit;
+        }
+
+        .btn {
+            flex: 1 1 105px;
+            min-height: 46px;
+            border-radius: 12px;
+            border: 1px solid var(--line);
+            background: var(--panel);
+            font-weight: 700;
+            cursor: pointer;
+            transition: border-color .2s, transform .15s;
+        }
+
+            .btn:hover {
+                border-color: var(--mute);
+            }
+
+            .btn:active {
+                transform: scale(.98);
+            }
+
+            .btn.main {
+                background: var(--red);
+                border-color: var(--red);
+                color: var(--ink);
+            }
+
+            .btn.ghost-teal {
+                border-color: rgba(95,208,214,.45);
+                color: var(--teal);
+            }
+
+        .dots {
+            display: flex;
+            gap: 8px;
+        }
+
+        .dot {
+            flex: 1 1 0;
+            min-height: 42px;
+            border-radius: 10px;
+            border: 1px solid var(--line);
+            background: var(--panel);
+            cursor: pointer;
+            font-family: var(--font-display);
+            font-weight: 800;
+            color: var(--mute);
+        }
+
+            .dot[aria-current="step"] {
+                background: var(--paper);
+                color: var(--ink);
+                border-color: var(--paper);
+            }
+
+        /* sections */
+        h2.sec {
+            font-size: 26px;
+            font-weight: 900;
+        }
+
+        .sec-head {
+            display: grid;
+            gap: 4px;
+            margin-bottom: 14px;
+        }
+
+            .sec-head p {
+                color: var(--mute);
+                font-size: 15px;
+            }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+            gap: 12px;
+        }
+
+        .part {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 14px 16px;
+            display: grid;
+            gap: 3px;
+            align-content: start;
+        }
+
+            .part b {
+                font-family: var(--font-display);
+                font-size: 17px;
+            }
+
+            .part em {
+                font-style: normal;
+                direction: ltr;
+                text-align: right;
+                color: var(--teal);
+                font-size: 13px;
+            }
+
+            .part span {
+                color: var(--mute);
+                font-size: 14.5px;
+                line-height: 1.55;
+                margin-top: 4px;
+            }
+
+        .legend {
+            display: grid;
+            gap: 10px;
+            padding: 0;
+            margin: 0;
+            list-style: none;
+        }
+
+            .legend li {
+                display: flex;
+                gap: 14px;
+                align-items: center;
+                background: var(--panel);
+                border: 1px solid var(--line);
+                border-radius: 14px;
+                padding: 12px 16px;
+            }
+
+            .legend i {
+                flex: none;
+                width: 18px;
+                height: 18px;
+                border-radius: 50%;
+            }
+
+            .legend .r {
+                background: var(--red);
+                animation: lblink .6s steps(1) infinite;
+            }
+
+            .legend .g {
+                background: var(--green);
+                box-shadow: 0 0 10px var(--green);
+            }
+
+            .legend .b {
+                background: none;
+                border: 2px solid var(--teal);
+                border-radius: 4px;
+            }
+
+        @keyframes lblink {
+            50% {
+                opacity: .25;
+            }
+        }
+
+        .people {
+            display: grid;
+            gap: 12px;
+        }
+
+            .people h3 {
+                font-size: 15px;
+                color: var(--red);
+                font-weight: 800;
+                margin-top: 4px;
+            }
+
+        .names {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 10px;
+        }
+
+            .names li {
+                background: var(--panel);
+                border: 1px solid var(--line);
+                border-radius: 12px;
+                padding: 11px 16px;
+                unicode-bidi: plaintext;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                flex-wrap: wrap;
+            }
+
+        .badge {
+            font-size: 11.5px;
+            font-weight: 800;
+            color: var(--ink);
+            background: var(--red);
+            border-radius: 999px;
+            padding: 2px 10px;
+            letter-spacing: .02em;
+        }
+
+        .lead-member {
+            border-color: var(--red) !important;
+            background: linear-gradient(90deg, rgba(255,74,79,.12), var(--panel));
+            font-weight: 700;
+        }
+
+        footer {
+            color: var(--mute);
+            font-size: 14px;
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            border-top: 1px solid var(--line);
+            padding-top: 16px;
+        }
+
+        @media (max-width: 520px) {
+            .metrics {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .drone, .lid, .lcd, .ping, .nfc, .rgb-strip::after {
+                transition-duration: .01s;
+            }
+
+            .prop, .scan i, .legend .r, #scene .led-r, #scene .nfc path {
+                animation: none !important;
+            }
+
+            #scene[data-s="3"] .led-r, #scene[data-s="5"] .led-r {
+                fill: var(--red);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap" dir="rtl" lang="ar">
+        <header class="top">
+            <div class="brand">SKY <b>EXPRESS</b></div>
+            <div class="scan"><i></i>NFC Tag · Exhibition Ready</div>
+        </header>
+
+        <section class="hero">
+            <div class="kicker">معرض المشاريع <bdi dir="ltr">2026 - 2027</bdi></div>
+            <h1>منصة الهبوط الذكية<span>Smart Drone Landing &amp; Parcel Receiving Box</span></h1>
+            <div class="welcome">
+                <b>نورتنا في جناح SKY EXPRESS!</b>
+                <span>مسحت كارت الـ NFC ووصلت لملخص التشغيل المباشر. جرب المراحل تحت، أو اسأل أي فرد من الفريق عن الدائرة أو لوحة التحكم.</span>
+                <small>جامعة المنصورة الجديدة · كلية علوم وهندسة الحاسب</small>
+            </div>
+            <p class="lead">صندوق استقبال ذكي يكتشف الدرون على مسافة 50 سم أو أقل، يفتح الأغطية في ~0.5 ثانية، يتحقق من الطرد بـ NFC، يغلق بإحكام، ويعرض المراحل عبر BLE RGB مع إشعارات Python وntfy.</p>
+
+            <div class="metrics" aria-label="أرقام سريعة للنماذج الأولية">
+                <div class="metric"><b>&le; 50 cm</b><span>مدى الرصد</span></div>
+                <div class="metric"><b>~0.5 s</b><span>زمن فتح الغطاء</span></div>
+                <div class="metric"><b>13.56 MHz</b><span>تحقق NFC</span></div>
+                <div class="metric"><b>BLE + ntfy</b><span>إشعار فوري</span></div>
+            </div>
+        </section>
+
+        <section class="stepper" aria-label="شرح مراحل التشغيل">
+            <div class="stage">
+                <svg id="scene" data-s="3" viewBox="-20 -100 400 400" role="img" aria-label="رسم متحرك لخمس مراحل: انتظار، رصد الدرون، فتح الغطا، قراءة الكارت، تأمين الطرد">
+                    <ellipse cx="180" cy="284" rx="160" ry="9" fill="#000" opacity=".5" />
+                    <rect x="70" y="160" width="220" height="30" fill="#050507" />
+
+                    <g class="ping">
+                        <path d="M98 178 L150 36" stroke="#5fd0d6" stroke-width="2" stroke-dasharray="5 5" fill="none" />
+                        <text x="104" y="96" font-family="Courier New, monospace" font-size="13" font-weight="700" fill="#5fd0d6" direction="ltr">&lt;= 50 cm</text>
+                    </g>
+
+                    <g class="drone">
+                        <path d="M138 -4H222" stroke="#d8d8de" stroke-width="5" stroke-linecap="round" />
+                        <path d="M140 -4V-12M220 -4V-12" stroke="#d8d8de" stroke-width="4" />
+                        <ellipse class="prop" cx="140" cy="-14" rx="24" ry="3.5" fill="#9a9aa5" />
+                        <ellipse class="prop" cx="220" cy="-14" rx="24" ry="3.5" fill="#9a9aa5" />
+                        <rect x="160" y="-14" width="40" height="24" rx="9" fill="#ececf0" />
+                        <circle cx="180" cy="-2" r="4.5" fill="#111114" />
+                        <rect x="165" y="12" width="30" height="18" rx="2" fill="#b98a55" stroke="#3a2a14" stroke-width="2" />
+                        <path d="M180 12V30" stroke="#3a2a14" stroke-width="2" />
+                        <rect x="171" y="32" width="18" height="4" rx="1" fill="#5fd0d6" />
+                        <path d="M166 30L160 42M194 30L200 42" stroke="#d8d8de" stroke-width="3" stroke-linecap="round" />
+                    </g>
+
+                    <rect x="60" y="170" width="240" height="104" rx="8" fill="#17171b" stroke="#3a3a44" stroke-width="2" />
+                    <path d="M60 236H170L184 224H300V238H190L176 250H60Z" fill="#ff4a4f" />
+                    <text x="180" y="267" text-anchor="middle" font-family="Cairo, sans-serif" font-size="13" font-weight="900" fill="#f4f4f2" letter-spacing="2" direction="ltr">SKY EXPRESS</text>
+                    <circle cx="84" cy="190" r="9" fill="#0c0c0f" stroke="#5fd0d6" stroke-width="2" />
+                    <circle cx="110" cy="190" r="9" fill="#0c0c0f" stroke="#5fd0d6" stroke-width="2" />
+                    <rect x="196" y="178" width="96" height="28" rx="4" fill="#0a1f16" stroke="#2c4a3a" />
+                    <text class="lcd s1" x="244" y="196" text-anchor="middle">LOCKED - READY</text>
+                    <text class="lcd s2" x="244" y="196" text-anchor="middle">DIST: &lt;=50 CM</text>
+                    <text class="lcd s3" x="244" y="196" text-anchor="middle">OPEN ~0.5S</text>
+                    <text class="lcd s4" x="244" y="196" text-anchor="middle">NFC VERIFY</text>
+                    <text class="lcd s5" x="244" y="196" text-anchor="middle">LOCKED + ALERT</text>
+                    <circle class="led-r" cx="212" cy="216" r="5" />
+                    <circle class="led-g-off" cx="232" cy="216" r="5" />
+                    <circle class="led-g" cx="232" cy="216" r="5" />
+
+                    <g class="lid">
+                        <rect x="60" y="160" width="240" height="10" rx="4" fill="#2a2a31" stroke="#4a4a55" stroke-width="2" />
+                        <rect x="60" y="160" width="240" height="3" rx="1.5" fill="#ff4a4f" />
+                    </g>
+
+                    <g class="nfc">
+                        <path d="M160 160A20 20 0 0 1 200 160" />
+                        <path d="M150 154A32 32 0 0 1 210 154" />
+                        <path d="M140 148A44 44 0 0 1 220 148" />
+                    </g>
+                </svg>
+
+                <div class="rgb-strip" id="rgbStrip" aria-hidden="true"></div>
+                <div class="rgb-caption">
+                    <span>شريط BLE RGB للمرحلة الحالية</span>
+                    <span class="rgb-pill" id="rgbLabel">أحمر نابض · فتح الأغطية</span>
+                </div>
+            </div>
+
+            <div class="now" aria-live="polite">
+                <div class="now-top">
+                    <small id="count">المرحلة 3 من 5</small>
+                    <span class="tag-chip" id="stageTag">SERVO ~0.5s</span>
+                </div>
+                <h2 id="title"></h2>
+                <p id="desc"></p>
+            </div>
+
+            <div class="dots" role="group" aria-label="اختار مرحلة">
+                <button class="dot" type="button" data-i="1" aria-label="المرحلة 1">1</button>
+                <button class="dot" type="button" data-i="2" aria-label="المرحلة 2">2</button>
+                <button class="dot" type="button" data-i="3" aria-label="المرحلة 3">3</button>
+                <button class="dot" type="button" data-i="4" aria-label="المرحلة 4">4</button>
+                <button class="dot" type="button" data-i="5" aria-label="المرحلة 5">5</button>
+            </div>
+            <div class="ctrls">
+                <button class="btn" type="button" id="prev">السابق</button>
+                <button class="btn main" type="button" id="play">إيقاف التشغيل التلقائي</button>
+                <button class="btn ghost-teal" type="button" id="beep">تجربة صوت Buzzer</button>
+                <button class="btn" type="button" id="next">التالي</button>
+            </div>
+        </section>
+
+        <section>
+            <div class="sec-head">
+                <h2 class="sec">المكونات والمنظومة</h2>
+                <p>ESP32 (Arduino C++) مع لوحة تحكم Python وتنبيهات ntfy.</p>
+            </div>
+            <div class="grid">
+                <div class="part"><b>المتحكم</b><em>ESP32 · Arduino C++</em><span>يشغّل المنظومة ويتحكم في الحساسات والمحركات والاتصال.</span></div>
+                <div class="part"><b>حساس المسافة</b><em>HC-SR04</em><span>يكتشف الدرون على مسافة 50 سم أو أقل.</span></div>
+                <div class="part"><b>قارئ الكارت</b><em>NFC RC522</em><span>يتحقق من هوية الطرد عبر NFC قبل الإغلاق.</span></div>
+                <div class="part"><b>محركات الغطاء</b><em>Servos</em><span>تفتح الأغطية في حوالي 0.5 ثانية وتغلقها بإحكام.</span></div>
+                <div class="part"><b>الإضاءة والصوت</b><em>RGB LED + BLE Strip + Buzzer</em><span>شريط RGB يوضح كل مرحلة مع مؤشرات صوتية وبصرية.</span></div>
+                <div class="part"><b>الشاشة والتنبيهات</b><em>LCD + Python + ntfy</em><span>عرض الحالة محلياً ولوحة Python مع إشعارات فورية للعميل.</span></div>
+            </div>
+        </section>
+
+        <section>
+            <div class="sec-head">
+                <h2 class="sec">الأضواء والأصوات</h2>
+                <p>دليل سريع للزائر أثناء الوقوف أمام النموذج.</p>
+            </div>
+            <ul class="legend">
+                <li><i class="r"></i><span><b>أحمر بيومض مع بيب متقطع:</b> الأغطية بتتحرك (~0.5 ثانية)، خليك بعيد عنها.</span></li>
+                <li><i class="b"></i><span><b>الشاشة وشريط RGB:</b> يوضحان المسافة وحالة كل مرحلة وتأكيد الهبوط.</span></li>
+                <li><i class="g"></i><span><b>أخضر ثابت ونغمة تأكيد:</b> تم التحقق بـ NFC وقفل البوكس وإرسال تنبيه للعميل.</span></li>
+            </ul>
+        </section>
+
+        <section>
+            <div class="sec-head">
+                <h2 class="sec">فريق العمل</h2>
+            </div>
+            <div class="people">
+                <h3>تحت إشراف</h3>
+                <ul class="names sup">
+                    <li>Eng. Manar Ashraf</li>
+                    <li>Dr. Nesma Abdulmawla</li>
+                    <li>Eng. Nada Saif</li>
+                </ul>
+                <h3>الطلاب</h3>
+                <ul class="names">
+                    <li class="lead-member"><span>1. Abdelrahman Ashraf Fahd</span><span class="badge">Team Leader</span></li>
+                    <li>2. Ahmed Ahmed Yousef</li>
+                    <li>3. Mohamed Ahmed Fathi</li>
+                    <li>4. Omar Mohamed Mahmoud</li>
+                    <li>5. Ithar Mohamed Refaat</li>
+                    <li>6. Jana Mahmoud Talaat</li>
+                </ul>
+            </div>
+        </section>
+
+        <footer>
+            <span>جامعة المنصورة الجديدة · كلية علوم وهندسة الحاسب</span>
+            <span>معرض المشاريع <bdi dir="ltr">2026 - 2027</bdi></span>
+        </footer>
+    </div>
+
+    <script>
+(function () {
+          var steps = [
+            {
+              t: 'الانتظار',
+              tag: 'IDLE · LOCKED',
+              rgb: 'linear-gradient(90deg, #2b2f3a, #495066)',
+              shadow: 'rgba(120,130,160,.25)',
+              rgbText: 'خافت · وضع الاستعداد',
+              d: 'الأغطية مقفولة والحساس يراقب المسافة، وشريط RGB يعرض حالة الاستعداد.'
+            },
+            {
+              t: 'رصد الدرون',
+              tag: 'ULTRASONIC <= 50CM',
+              rgb: 'linear-gradient(90deg, #2596be, #5fd0d6)',
+              shadow: 'rgba(95,208,214,.55)',
+              rgbText: 'سماوي · رصد اقتراب الدرون',
+              d: 'حساس HC-SR04 يكتشف الدرون على مسافة 50 سم أو أقل ويجهز المنظومة للهبوط.'
+            },
+            {
+              t: 'فتح الغطا',
+              tag: 'SERVO ~0.5s',
+              rgb: 'linear-gradient(90deg, #ff4a4f, #ffb020)',
+              shadow: 'rgba(255,74,79,.6)',
+              rgbText: 'أحمر نابض · فتح الأغطية',
+              d: 'محركات السيرفو تفتح الأغطية في حوالي 0.5 ثانية مع إشارة RGB وصوت تحذيري.'
+            },
+            {
+              t: 'قراءة الكارت',
+              tag: 'NFC VERIFY',
+              rgb: 'linear-gradient(90deg, #5fd0d6, #4f7cff)',
+              shadow: 'rgba(95,208,214,.55)',
+              rgbText: 'أزرق/سماوي · فحص بطاقة NFC',
+              d: 'يهبط الدرون ويتحقق قارئ NFC RC522 من الطرد قبل إتمام القفل.'
+            },
+            {
+              t: 'تأمين الطرد',
+              tag: 'LOCKED + ntfy',
+              rgb: 'linear-gradient(90deg, #1ea95f, #2fd47a)',
+              shadow: 'rgba(47,212,122,.6)',
+              rgbText: 'أخضر ثابت · تأمين وإرسال تنبيه',
+              d: 'يتم قفل البوكس وتحديث شريط RGB وإرسال تنبيه فوري للعميل عبر لوحة Python وntfy.'
+            }
+          ];
+          var scene = document.getElementById('scene');
+          var titleEl = document.getElementById('title');
+          var descEl = document.getElementById('desc');
+          var countEl = document.getElementById('count');
+          var tagEl = document.getElementById('stageTag');
+          var rgbStrip = document.getElementById('rgbStrip');
+          var rgbLabel = document.getElementById('rgbLabel');
+          var dots = Array.prototype.slice.call(document.querySelectorAll('.dot'));
+          var playBtn = document.getElementById('play');
+          var beepBtn = document.getElementById('beep');
+          var cur = 3, timer = null;
+          var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+          function show(n) {
+            cur = ((n - 1 + steps.length) % steps.length) + 1;
+            var s = steps[cur - 1];
+            scene.setAttribute('data-s', cur);
+            titleEl.textContent = s.t;
+            descEl.textContent = s.d;
+            tagEl.textContent = s.tag;
+            countEl.textContent = 'المرحلة ' + cur + ' من ' + steps.length;
+            rgbStrip.style.setProperty('--rgb-glow', s.rgb);
+            rgbStrip.style.setProperty('--rgb-shadow', s.shadow);
+            rgbLabel.textContent = s.rgbText;
+            dots.forEach(function (b, i) {
+              if (i + 1 === cur) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+            });
+          }
+
+          function playBeep() {
+            try {
+              var AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (!AudioCtx) return;
+              var ctx = new AudioCtx();
+              var osc = ctx.createOscillator();
+              var gain = ctx.createGain();
+              osc.type = 'square';
+              osc.frequency.value = cur === 5 ? 1046 : 740;
+              gain.gain.setValueAtTime(0.06, ctx.currentTime);
+              gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start();
+              osc.stop(ctx.currentTime + 0.19);
+            } catch (_) {}
+          }
+
+          function setPlaying(on) {
+            clearInterval(timer);
+            timer = null;
+            if (on) timer = setInterval(function () { show(cur + 1); }, 3600);
+            playBtn.textContent = on ? 'إيقاف التشغيل التلقائي' : 'تشغيل تلقائي';
+          }
+          document.getElementById('next').addEventListener('click', function () { setPlaying(false); show(cur + 1); });
+          document.getElementById('prev').addEventListener('click', function () { setPlaying(false); show(cur - 1); });
+          playBtn.addEventListener('click', function () { setPlaying(!timer); });
+          beepBtn.addEventListener('click', playBeep);
+          dots.forEach(function (b) {
+            b.addEventListener('click', function () { setPlaying(false); show(parseInt(b.getAttribute('data-i'), 10)); });
+          });
+
+          show(3);
+          setPlaying(!reduce);
+})();
+    </script>
+</body>
+</html>
